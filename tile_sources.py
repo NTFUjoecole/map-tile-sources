@@ -95,6 +95,8 @@ def main() -> None:
         help="IDs from list (default: all five); add tianditu:cia_w for labels. img_c needs WMTS.",
     )
     qgis.add_argument("--no-env", action="store_true", help="Ignore environment credentials")
+    qgis.add_argument("--require-keys", action="store_true",
+                      help="Fail before writing if selected layers lack credentials")
     for source in CATALOG.values():
         if source.key_env:
             option = "--" + source.key_env.lower().replace("_", "-")
@@ -111,6 +113,13 @@ def main() -> None:
     elif args.command == "qgis":
         sources = list(dict.fromkeys(LAYERS[identifier] for identifier in args.sources))
         keys = ChainMap(vars(args), {} if args.no_env else os.environ)
+        if args.require_keys:
+            missing = sorted({
+                source.key_env for source in sources
+                if source.key_env and not keys.get(source.key_env, "").strip()
+            })
+            if missing:
+                qgis.error("Missing credentials: " + ", ".join(missing))
         try:
             write_xml(args.output, qgis_xml(sources, keys))
         except (OSError, ValueError) as error:

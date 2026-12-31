@@ -64,6 +64,8 @@ python3 tile_sources.py qgis --sources tianditu tianditu:cia_w -o china.xml
 
 ### 密钥替换
 
+导出自用配置时可加 `--require-keys`，例如 `python3 tile_sources.py qgis --sources esri mapbox --require-keys`。如果所选图层需要的密钥缺失或为空白，程序会列出缺少的变量名并保留原文件。此选项只检查是否填写，不联网验证有效性。
+
 `qgis` 按**命令行参数 → 环境变量 → 占位符**的优先级生成 URL。`--no-env` 仅忽略环境变量，仍接受显式参数。程序不读取 `.env`，不验证密钥或联网查询额度。
 
 | 环境变量 | 命令行参数 | 未提供时的占位符 |

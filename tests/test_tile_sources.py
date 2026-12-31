@@ -127,6 +127,17 @@ class CliTests(unittest.TestCase):
             env=self.env, check=check, capture_output=True, encoding="utf-8",
         )
 
+    def test_require_keys_preserves_previous_file(self):
+        path = self.directory / "tiles.xml"
+        path.write_bytes(b"previous")
+        args = ("qgis", "--require-keys", "--no-env", "--sources", "esri", "mapbox")
+        result = self.cli(*args, check=False)
+        self.assertEqual(result.returncode, 2)
+        self.assertIn("MAPBOX_TOKEN", result.stderr)
+        self.assertEqual(path.read_bytes(), b"previous")
+        self.cli(*args, "--mapbox-token", "example")
+        self.assertEqual(len(ET.parse(path).getroot()), 2)
+
     def test_list(self):
         output = self.cli("list").stdout.splitlines()
         self.assertEqual([line.split()[0] for line in output[1:]], list(CATALOG))
