@@ -1,14 +1,34 @@
-# 亚米级地图图源工具 · Sub-meter Satellite Tile Sources
+# QGIS 卫星影像图源与奥维配置 · Satellite Tile Sources
 
-用 Python 标准库查看 **5 个卫星与航空影像图源**，生成 QGIS 可导入的 XYZ 连接，或打印奥维互动地图的自定义地图参数。工具只在本地处理模板，不请求、下载或缓存瓦片。浏览地图时由地图客户端连接服务商。
+下载 XML，把卫星与航空影像图源导入 QGIS。也可以用离线网页自选图层，或用 Python 生成奥维互动地图参数。
 
-[English summary](#english-summary) · [图源目录](catalog.py) · [MIT 许可](LICENSE)
+[下载全部文件 ZIP](https://github.com/NTFUjoecole/map-tile-sources/archive/refs/heads/main.zip) · [English quick start](#english-summary) · [分辨率与申请方法](#分辨率与申请方法) · [奥维互动地图](#奥维互动地图) · [MIT 许可](LICENSE)
 
-> 状态说明：生成的 QGIS XYZ 连接 XML 已通过程序化测试，但尚未在 QGIS GUI 中做实际导入验证；如导入有问题，欢迎提 issue。
+[![离线图层选择器，可将自选图层导出为 QGIS 的 XYZ 连接](examples/picker.png)][picker]
 
-## 快速开始
+## 直接导入 QGIS，无需安装 Python
 
-需要 Python 3.10 或更高版本。进入项目目录即可运行，无需 `pip`。Windows 上可将 `python3` 换成 `py -3`。
+如果已下载 ZIP，解压后打开 `docs/index.html` 选择图层，也可以直接导入 `examples/` 下的 XML。
+
+| 下载 | 使用方式 |
+| --- | --- |
+| [Esri World Imagery XML][esri-xml] | 首次试用推荐。只含一个图源，免填密钥。 |
+| [全部 5 个图源 XML][all-xml] | 包含 Esri、天地图、星图地球、Mapbox 和 MapTiler。后四项需要自己的密钥。 |
+| [离线图层选择器 HTML][picker] | 用浏览器打开保存的文件，勾选影像及天地图注记，下载自定义 XML。网页不收集密钥，不请求瓦片。 |
+
+1. 任选一份下载。如果浏览器直接显示文本，右击链接，选择**链接另存为**，保留 `.xml` 或 `.html` 后缀。
+2. 在 QGIS 的**浏览器**面板右击 **XYZ Tiles → 加载连接（Load Connections）**，打开 XML 文件。已有同名连接时，请先备份原配置。
+3. 在下图所示的窗口中选中需要的连接，点击 **Import**。展开 **XYZ Tiles**，双击 **Esri World Imagery** 即可尝试加载。使用其他图源前，右击连接并选择编辑，将 URL 中的 `YOUR_…` 替换为[自己的密钥](#密钥替换)。
+
+![QGIS 3.40.6 的 XYZ 连接导入窗口，列出五个可选图源](examples/all-sources-template.png)
+
+**验证范围**　已在 Linux 的 QGIS 3.40.6 中通过 PyQGIS 使用独立临时配置导入上面两份 XML，分别读回 1 条和 5 条连接。名称、URL 和缩放上下限均与模板一致。另已通过选择器导出含天地图注记的全部 6 个图层，并核对导入结果。未联网验证瓦片加载、覆盖范围或密钥有效性。
+
+XML 只含连接配置。浏览地图会访问服务商，请核对[许可、署名及额度](#使用前请注意)，避免公开含个人密钥的配置。
+
+## 用 Python 自定义配置
+
+命令行工具只在本地处理模板，不请求、下载或缓存瓦片。需要 Python 3.10 或更高版本。进入项目目录即可运行，无需 `pip`。Windows 上可将 `python3` 换成 `py -3`。
 
 ```sh
 python3 tile_sources.py list
@@ -133,11 +153,23 @@ URL: /ArcGIS/rest/services/World_Imagery/MapServer/tile/{$z}/{$y}/{$x}
 python3 -m unittest discover -v
 ```
 
-测试完全离线，不需要注册、密钥、QGIS 或奥维。注意：生成的 QGIS XYZ 连接 XML 尚未在 QGIS GUI 中实际导入验证，导入时请先用 `--no-env` 生成的示例核对。项目代码采用 [MIT 许可](LICENSE)，不包含任何影像数据或第三方服务授权。
+单元测试离线运行，不需要注册、密钥、QGIS 或奥维。测试会核对两份下载模板与 `--no-env` 的导出结果，并检查密钥占位符。更新图源后，运行 `python3 sync_picker.py` 刷新 [离线选择器](docs/index.html) 中的图层数据。项目代码采用 [MIT 许可](LICENSE)，不包含任何影像数据或第三方服务授权。
+
+如果模板帮你省了配置时间，欢迎点 Star 收藏。也欢迎[反馈导入结果](https://github.com/NTFUjoecole/map-tile-sources/issues)，请注明系统和 QGIS 版本，截图前遮住密钥。
 
 ## English summary
 
-This Python 3.10+ toolkit uses only the standard library. It lists five satellite/aerial imagery sources, exports QGIS Browser XYZ connections, and prints Ovital custom-map fields. It makes no network requests. Zoom limits describe tile levels, **not guaranteed native resolution**.
+**Import straight into QGIS without installing Python.**
+
+1. Save [Esri World Imagery XML][esri-xml] for a first try without a key, or [all five sources][all-xml] to choose among providers. For a custom selection including Tianditu labels, save the [offline picker][picker] as HTML and open it locally in your browser. The picker has a Chinese interface and never asks for keys. If the browser displays text, right-click the link and choose **Save Link As**. Keep the `.xml` or `.html` extension.
+2. In the QGIS **Browser** panel, right-click **XYZ Tiles → Load Connections** and open the XML file. Back up existing connections with matching names first.
+3. [Select the connections](examples/all-sources-template.png) and click **Import**. Double-click **Esri World Imagery** to load the layer. For the other four sources, edit the connection and replace `YOUR_…` with your key before loading.
+
+**Tested on Linux with QGIS 3.40.6.** PyQGIS imported both XML samples into an isolated temporary profile. All names, URLs and zoom limits matched the templates for both the single connection and the five connections. The offline check did not test live tile loading, coverage or credential validity. Viewing layers contacts the providers.
+
+### Imagery sources and optional CLI
+
+Zoom limits describe tile levels. Native resolution varies by location.
 
 | Source | Approximate detail | Access |
 | --- | --- | --- |
@@ -147,6 +179,8 @@ This Python 3.10+ toolkit uses only the standard library. It lists five satellit
 | `mapbox` | ~1–2 m globally; ~0.3–0.6 m regionally | Get a public `MAPBOX_TOKEN` from Access Tokens. Free tier with usage limits. |
 | `maptiler` | Often 1–2 m; selected aerial areas ~0.05–0.5 m | Get `MAPTILER_KEY` from MapTiler Cloud → API keys. Free tier with usage and logo requirements. |
 
+To customize exports or print Ovital fields, run the CLI with Python 3.10+ and the standard library. The tool makes no network requests.
+
 ```sh
 python3 tile_sources.py list --details
 python3 tile_sources.py qgis --no-env -o sample.xml
@@ -155,8 +189,14 @@ python3 tile_sources.py ovital geovis
 python3 -m unittest discover -v
 ```
 
-In **QGIS Browser → XYZ Tiles → Load Connections**, import the XML. The default export includes all five imagery sources. Add `tianditu:cia_w` explicitly for labels above `tianditu` (`img_w`). Use QGIS WMS/WMTS or Ovital for geographic `tianditu:img_c`, not Web Mercator XYZ. In Ovital, copy the host and URL path separately and keep the `{$z}`, `{$x}`, `{$y}` variables intact.
+The default export includes all five imagery sources. Add `tianditu:cia_w` explicitly for labels above `tianditu` (`img_w`). Use QGIS WMS/WMTS or Ovital for geographic `tianditu:img_c`, not Web Mercator XYZ. In Ovital, copy the host and URL path separately and keep the `{$z}`, `{$x}`, `{$y}` variables intact.
 
 `qgis` uses explicit flags before environment variables and leaves missing credentials as `YOUR_…` placeholders. Use `qgis --help` for flags. **Keys are personal.** Never commit real keys or share populated XML, which stores them in plain text. To generate a shareable sample, use `--no-env` without key flags. `list` and `ovital` never substitute credentials.
 
-Note: the generated QGIS XYZ connection XML has not yet been verified by importing it in the QGIS GUI; check with a `--no-env` sample first. **Do not scrape Google or Bing tiles**; unauthorized scraping violates their terms. Respect each provider's licensing, attribution, logos and quotas. Chinese layers may be shifted relative to WGS-84 GPS tracks, including GCJ-02-related offsets. Verify alignment locally; this tool does not transform coordinates. The MIT license covers the code, not the imagery.
+Use `--require-keys` to stop before overwriting an export if any selected source needs a missing or blank key. This checks presence only.
+
+**Do not scrape Google or Bing tiles.** Unauthorized scraping violates their terms. Respect each provider's licensing, attribution, logos and quotas. Chinese layers may be shifted relative to WGS-84 GPS tracks, including GCJ-02-related offsets. Verify alignment locally. This tool does not transform coordinates. The MIT license covers the code only.
+
+[esri-xml]: https://raw.githubusercontent.com/NTFUjoecole/map-tile-sources/main/examples/esri-world-imagery.xml
+[all-xml]: https://raw.githubusercontent.com/NTFUjoecole/map-tile-sources/main/examples/all-sources-template.xml
+[picker]: https://raw.githubusercontent.com/NTFUjoecole/map-tile-sources/main/docs/index.html

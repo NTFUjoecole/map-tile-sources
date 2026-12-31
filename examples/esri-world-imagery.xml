@@ -1,0 +1,4 @@
+<?xml version='1.0' encoding='utf-8'?>
+<qgsXYZTilesConnections version="1.0">
+  <xyztiles name="Esri World Imagery" url="https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}" zmin="0" zmax="23" authcfg="" username="" password="" tilePixelRatio="1" />
+</qgsXYZTilesConnections>

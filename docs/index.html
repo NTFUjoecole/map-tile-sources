@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>QGIS 影像图层选择器</title>
+<style>
+* { box-sizing: border-box }
+:root {
+  --ink: #163937;
+  --muted: #566d69;
+  --line: #d8e1dc;
+  --green: #006b5b;
+  --gold: #ffce72;
+  font: 15px/1.6 system-ui, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  color: var(--ink);
+  background: #f4f6f1;
+}
+body, h1, h2, p, ol { margin: 0 }
+svg { display: block; flex-shrink: 0 }
+.wrap { width: min(1100px, 92%); margin-inline: auto }
+header { background: #103e3c; color: white; overflow: hidden; position: relative }
+#contours { position: absolute; inset: 0 0 0 auto; height: 100%; width: 63%; opacity: .65 }
+header .wrap { position: relative; padding: 24px 0 34px }
+.brand, .state, .bar, .title, .summary, .access, .fields, .download, footer, .file {
+  display: flex; align-items: center;
+}
+.bar, .title, .summary, footer { justify-content: space-between; gap: 12px }
+.brand { gap: 10px; font-size: 13px; letter-spacing: .15em; font-weight: 650 }
+.state { font-size: 13px; gap: 8px; background: #103e3c; border: 1px solid #508078; padding: 4px 12px; border-radius: 20px }
+.state::before { content: ""; width: 7px; height: 7px; background: #85e1b5; border-radius: 50% }
+h1 { font-size: clamp(29px, 4.1vw, 43px); margin: 19px 0 8px; line-height: 1.25; letter-spacing: .015em }
+header p { color: #d3e4df; font-size: 16px }
+main { display: grid; grid-template-columns: 1.85fr 1fr; gap: 24px; align-items: start; padding-top: 28px }
+.panel { background: #fff; border: 1px solid var(--line); border-radius: 16px; overflow: hidden }
+.title { padding: 20px 24px }
+h2 { font-size: 19px; letter-spacing: .02em }
+button { font: inherit; cursor: pointer; border: 0; background: transparent; color: var(--green); font-size: 14px; font-weight: 600; min-height: 36px }
+button:hover { text-decoration: underline }
+:focus-visible { outline: 3px solid #2089c3; outline-offset: 3px }
+button:disabled { color: #93a39e; cursor: default; text-decoration: none }
+.actions { display: flex; gap: 8px }
+.row, .fields { display: grid; grid-template-columns: 1fr 78px 110px; align-items: center; gap: 8px; padding: 0 24px }
+.fields { background: #f4f7f5; height: 36px; font-size: 13px; color: var(--muted) }
+.fields span:first-child { padding-left: 34px }
+.row { min-height: 76px; border-top: 1px solid #e9efeb; cursor: pointer }
+.row:hover { background: #f6faf7 }
+.row:has(:checked) { box-shadow: inset 4px 0 var(--green); background: #e8f6ef }
+.row:has(:focus-visible) { outline: 2px solid #2089c3; outline-offset: -3px }
+.layer { display: flex; align-items: center; gap: 14px }
+input { width: 20px; height: 20px; flex-shrink: 0; margin: 0; cursor: pointer; accent-color: var(--green) }
+strong { font-size: 16px }
+small { display: block; color: var(--muted); font-size: 13px }
+.zoom { font-variant-numeric: tabular-nums; font-size: 14px }
+.access { gap: 6px; color: #5f6e6a; font-size: 13px }
+.free { color: var(--green); font-weight: 600 }
+aside { display: grid; gap: 18px }
+.export { background: #114944; color: white; padding: 24px; border-radius: 16px }
+.file { gap: 9px; font: 14px/1.6 ui-monospace, monospace; color: #c5e1da; margin: 12px 0 18px }
+#count { color: #aae5cc; font-weight: 600 }
+#hint { line-height: 1.7; color: #e2efeb; font-size: 14px; margin-top: 15px }
+.download { background: var(--gold); border-radius: 9px; width: 100%; min-height: 50px; justify-content: center; color: #163937; gap: 8px; font-size: 16px }
+.download:disabled { background: #39615f; color: #dae1de }
+.download:hover:enabled { background: #ffdb96; text-decoration: none }
+.guide { padding: 21px 24px }
+ol { padding: 0; list-style: none; counter-reset: step }
+li { position: relative; padding-left: 34px; font-size: 14px; margin-top: 15px; line-height: 1.75 }
+li::before { position: absolute; top: 1px; left: 0; width: 23px; line-height: 23px; border-radius: 50%; text-align: center; background: #e5f1eb; color: var(--green); font-size: 13px; font-weight: 600; counter-increment: step; content: counter(step) }
+.note { margin-top: 15px; font-size: 14px; padding: 12px; border-radius: 6px; background: #fff5df; color: #654509 }
+[hidden] { display: none }
+footer { color: var(--muted); font-size: 13px; padding: 21px 0 30px }
+footer span { white-space: nowrap; font: 13px ui-monospace, monospace }
+@media (max-width: 900px) {
+  main { grid-template-columns: 1fr 310px; gap: 16px }
+  .row, .fields { grid-template-columns: 1fr 53px 73px; padding: 0 16px }
+  .access { gap: 4px }
+  .title, .export, .guide { padding: 16px }
+}
+@media (max-width: 760px) {
+  header .wrap { padding: 15px 0 22px }
+  #contours { opacity: .28; width: 95% }
+  header p { font-size: 14px }
+  .brand { font-size: 11px }
+  main { grid-template-columns: 1fr; padding-top: 16px }
+  .row { min-height: 65px }
+  .layer { gap: 10px }
+  .fields span:first-child { padding-left: 30px }
+  strong { font-size: 15px }
+  small { font-size: 12px }
+  .title { padding-block: 10px }
+  footer { display: block }
+  footer span { display: block; margin-top: 10px }
+}
+@media (max-width: 430px) {
+  .row, .fields { grid-template-columns: 1fr 44px 57px; gap: 5px; padding: 0 12px }
+  .access svg { display: none }
+  .state { font-size: 12px }
+  .zoom { font-size: 13px }
+}
+</style>
+</head>
+<body>
+<header>
+  <svg id="contours" viewBox="0 0 700 220" preserveAspectRatio="xMaxYMid slice" aria-hidden="true">
+    <defs>
+      <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M0 40V0H40" fill="none" stroke="#88bfac" stroke-opacity=".22"/></pattern>
+      <linearGradient id="fade"><stop stop-color="#103e3c"/><stop offset=".65" stop-color="#103e3c" stop-opacity="0"/></linearGradient>
+    </defs>
+    <rect width="700" height="220" fill="url(#grid)"/>
+    <g id="lines" fill="none" stroke="#5b9f8b"></g>
+    <g fill="#ffce72" stroke="#ffce72">
+      <path d="M292 172 375 105 461 161 530 111" stroke-dasharray="6 5" stroke-width="2" fill="none"/>
+      <circle cx="292" cy="172" r="4"/><circle cx="375" cy="105" r="4"/><circle cx="461" cy="161" r="4"/>
+      <circle cx="530" cy="111" r="5"/><circle cx="530" cy="111" r="11" fill="none" stroke-width="2"/>
+    </g>
+    <rect width="700" height="220" fill="url(#fade)"/>
+  </svg>
+  <div class="wrap">
+    <div class="bar">
+      <div class="brand">
+        <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true">
+          <path d="m1 9 14-7 14 7-14 7z" fill="#ffce72"/>
+          <path d="m2 15 13 6 13-6M2 21l13 6 13-6" fill="none" stroke="#a3d9cb" stroke-width="2.5"/>
+        </svg>
+        MAP TILE SOURCES
+      </div>
+      <span class="state">离线工具</span>
+    </div>
+    <h1>QGIS 影像图层选择器</h1>
+    <p>选择图层，下载 XYZ 连接文件，导入 QGIS。</p>
+  </div>
+</header>
+<main class="wrap">
+  <section class="panel" aria-labelledby="choose">
+    <div class="title">
+      <h2 id="choose">选择图层</h2>
+      <div class="actions"><button id="all">全选</button><button id="none">清空</button></div>
+    </div>
+    <div class="fields"><span>图源与注记</span><span>级别</span><span>访问方式</span></div>
+    <noscript>请启用 JavaScript 后重新打开本地文件。</noscript>
+    <div id="layers"></div>
+  </section>
+  <aside>
+    <section class="export">
+      <div class="summary"><h2>导出连接</h2><span id="count" aria-live="polite"></span></div>
+      <div class="file">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M8 12h8M8 16h6"/></svg>
+        qgis-xyz.xml
+      </div>
+      <button class="download" id="download" disabled>
+        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v5h16v-5"/></svg>
+        下载 XML
+      </button>
+      <p id="hint" aria-live="polite"></p>
+    </section>
+    <section class="guide panel">
+      <h2>在 QGIS 中导入</h2>
+      <ol>
+        <li>打开「浏览器」面板，右击 <b>XYZ Tiles</b>，选择「加载连接」。</li>
+        <li>打开 <b>qgis-xyz.xml</b>，选中所需连接，点击「导入」。同名连接请先备份。</li>
+        <li>如需密钥，右击连接并编辑 URL，把 <b>YOUR_…</b> 替换为自己的密钥。双击连接加载图层。</li>
+      </ol>
+      <p id="labels" class="note" hidden>天地图注记只显示标注。请把注记图层放在天地图影像上方。</p>
+    </section>
+  </aside>
+</main>
+<footer class="wrap">
+  <p>本页只生成配置文件，不请求瓦片。QGIS 浏览影像时会访问服务商，请遵守许可、署名和配额要求。</p>
+  <span>EPSG:3857 · Web Mercator</span>
+</footer>
+<template id="row">
+  <label class="row">
+    <span class="layer"><input type="checkbox"><span><strong></strong><small lang="en"></small></span></span>
+    <span class="zoom"></span>
+    <span class="access"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M12 14a6 6 0 1 1 3 3l-4 4H4v-4z"/><circle cx="17" cy="7" r="1"/></svg>需密钥</span>
+  </label>
+</template>
+<!-- Generated by sync_picker.py from catalog.py and qgis_xml(). -->
+<script type="application/json" id="catalog">
+{
+  "header": "\u003c?xml version='1.0' encoding='utf-8'?>\n\u003cqgsXYZTilesConnections version=\"1.0\">\n",
+  "layers": [
+    {
+      "id": "esri",
+      "name": "Esri 世界影像",
+      "title": "Esri World Imagery",
+      "zoom": "0–23",
+      "key": null,
+      "xml": "  \u003cxyztiles name=\"Esri World Imagery\" url=\"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}\" zmin=\"0\" zmax=\"23\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    },
+    {
+      "id": "tianditu",
+      "name": "天地图影像",
+      "title": "Tianditu Imagery",
+      "zoom": "1–18",
+      "key": "TIANDITU_KEY",
+      "xml": "  \u003cxyztiles name=\"Tianditu Imagery\" url=\"https://t0.tianditu.gov.cn/img_w/wmts?SERVICE=WMTS&amp;REQUEST=GetTile&amp;VERSION=1.0.0&amp;LAYER=img&amp;STYLE=default&amp;TILEMATRIXSET=w&amp;FORMAT=tiles&amp;TILEMATRIX={z}&amp;TILEROW={y}&amp;TILECOL={x}&amp;tk=YOUR_TIANDITU_KEY\" zmin=\"1\" zmax=\"18\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    },
+    {
+      "id": "geovis",
+      "name": "星图地球数据云",
+      "title": "Geovis Earth",
+      "zoom": "1–18",
+      "key": "GEOVIS_TOKEN",
+      "xml": "  \u003cxyztiles name=\"Geovis Earth\" url=\"https://tiles.geovisearth.com/base/v1/img/{z}/{x}/{y}?format=webp&amp;tmsIds=w&amp;token=YOUR_GEOVIS_TOKEN\" zmin=\"1\" zmax=\"18\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    },
+    {
+      "id": "mapbox",
+      "name": "Mapbox 卫星影像",
+      "title": "Mapbox Satellite",
+      "zoom": "0–21",
+      "key": "MAPBOX_TOKEN",
+      "xml": "  \u003cxyztiles name=\"Mapbox Satellite\" url=\"https://api.mapbox.com/v4/mapbox.satellite/{z}/{x}/{y}.jpg?access_token=YOUR_MAPBOX_TOKEN\" zmin=\"0\" zmax=\"21\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    },
+    {
+      "id": "maptiler",
+      "name": "MapTiler 卫星影像",
+      "title": "MapTiler Satellite",
+      "zoom": "0–22",
+      "key": "MAPTILER_KEY",
+      "xml": "  \u003cxyztiles name=\"MapTiler Satellite\" url=\"https://api.maptiler.com/tiles/satellite-v2/{z}/{x}/{y}.jpg?key=YOUR_MAPTILER_KEY\" zmin=\"0\" zmax=\"22\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    },
+    {
+      "id": "tianditu:cia_w",
+      "name": "天地图影像注记",
+      "title": "Tianditu Imagery Labels",
+      "zoom": "1–18",
+      "key": "TIANDITU_KEY",
+      "xml": "  \u003cxyztiles name=\"Tianditu Imagery Labels\" url=\"https://t0.tianditu.gov.cn/cia_w/wmts?SERVICE=WMTS&amp;REQUEST=GetTile&amp;VERSION=1.0.0&amp;LAYER=cia&amp;STYLE=default&amp;TILEMATRIXSET=w&amp;FORMAT=tiles&amp;TILEMATRIX={z}&amp;TILEROW={y}&amp;TILECOL={x}&amp;tk=YOUR_TIANDITU_KEY\" zmin=\"1\" zmax=\"18\" authcfg=\"\" username=\"\" password=\"\" tilePixelRatio=\"1\" />\n"
+    }
+  ],
+  "footer": "\u003c/qgsXYZTilesConnections>\n"
+}
+</script>
+<script>
+const byId = id => document.getElementById(id);
+for (let i = 0; i < 34; i++) {
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  const y = i * 10 - 130;
+  path.setAttribute("d", `M0 ${y + 90} C220 ${y + 160},220 ${y},350 ${y + 38} S450 ${y - 70},575 ${y - 14} S680 ${y - 80},770 ${y - 45}`);
+  path.setAttribute("stroke-width", i % 5 === 0 ? 1.6 : .8);
+  byId("lines").append(path);
+}
+const {header, layers, footer} = JSON.parse(byId("catalog").textContent);
+const checkboxes = layers.map(layer => {
+  const row = byId("row").content.firstElementChild.cloneNode(true);
+  const input = row.querySelector("input");
+  input.checked = layer.id === "esri";
+  input.value = layer.id;
+  row.querySelector("strong").textContent = layer.name;
+  row.querySelector("small").textContent = layer.title;
+  row.querySelector(".zoom").textContent = layer.zoom;
+  if (!layer.key) {
+    const status = row.querySelector(".access");
+    status.textContent = "免密钥";
+    status.classList.add("free");
+  }
+  byId("layers").append(row);
+  return input;
+});
+
+function selection() {
+  return layers.filter((layer, i) => checkboxes[i].checked);
+}
+function update() {
+  const selected = selection();
+  const n = selected.length;
+  const keys = new Set(selected.map(layer => layer.key).filter(Boolean));
+  byId("count").textContent = `已选 ${n} / ${layers.length}`;
+  byId("download").disabled = n === 0;
+  byId("none").disabled = n === 0;
+  byId("all").disabled = n === layers.length;
+  byId("labels").hidden = !selected.some(layer => layer.id === "tianditu:cia_w");
+  byId("hint").textContent = !n ? "请至少选择一个图层。" :
+    keys.size ? `需要 ${keys.size} 个密钥。密钥处保留占位符，请在 QGIS 中自行填写。` :
+    "所选图层免填密钥，导入后即可尝试加载。";
+}
+byId("layers").addEventListener("change", update);
+for (const id of ["all", "none"]) {
+  byId(id).addEventListener("click", () => {
+    checkboxes.forEach(input => { input.checked = id === "all"; });
+    update();
+  });
+}
+byId("download").addEventListener("click", () => {
+  const xml = header + selection().map(layer => layer.xml).join("") + footer;
+  const link = document.createElement("a");
+  link.href = URL.createObjectURL(new Blob([xml], {type: "application/xml"}));
+  link.download = "qgis-xyz.xml";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+});
+update();
+</script>
+</body>
+</html>

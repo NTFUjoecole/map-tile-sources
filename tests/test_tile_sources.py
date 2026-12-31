@@ -127,6 +127,30 @@ class CliTests(unittest.TestCase):
             env=self.env, check=check, capture_output=True, encoding="utf-8",
         )
 
+    def test_downloads_match_no_env_exports(self):
+        for filename, options in (
+            ("esri-world-imagery.xml", ("--sources", "esri")),
+            ("all-sources-template.xml", ()),
+        ):
+            with self.subTest(filename=filename):
+                self.cli("qgis", "--no-env", *options)
+                output = (self.directory / "tiles.xml").read_text(encoding="utf-8")
+                sample = (SCRIPT.parent / "examples" / filename).read_text(encoding="utf-8")
+                self.assertTrue(sample == output, f"Regenerate {filename} with --no-env")
+
+    def test_downloads_have_no_saved_credentials(self):
+        for path in (SCRIPT.parent / "examples").glob("*.xml"):
+            for connection in ET.parse(path).getroot():
+                with self.subTest(filename=path.name, name=connection.get("name")):
+                    for field in ("authcfg", "username", "password"):
+                        self.assertFalse(connection.get(field))
+                    url = urlsplit(connection.attrib["url"])
+                    self.assertIsNone(url.username)
+                    query = parse_qs(url.query, keep_blank_values=True)
+                    for parameter, variable in CREDENTIALS.values():
+                        if parameter in query:
+                            self.assertTrue(query[parameter] == [f"YOUR_{variable}"])
+
     def test_require_keys_preserves_previous_file(self):
         path = self.directory / "tiles.xml"
         path.write_bytes(b"previous")

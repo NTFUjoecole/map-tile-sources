@@ -9,4 +9,6 @@ dist/
 .env
 .env.*
 *.xml
+!/examples/esri-world-imagery.xml
+!/examples/all-sources-template.xml
 *.txt
